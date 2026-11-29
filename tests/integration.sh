@@ -8,7 +8,14 @@ mount --make-rprivate /
 mkdir -p /run/netns
 mount -t tmpfs tmpfs /run/netns
 tmp=$(mktemp -d /tmp/awg-relay-test.XXXXXX)
-trap 'ip netns pids awg-test-exit | xargs -r kill; ip netns del awg-test-client; ip netns del awg-test-exit; rm -rf -- "$tmp"' EXIT
+cleanup() {
+  for ns in awg-test-client awg-test-exit; do
+    ip netns pids "$ns" | xargs -r kill || true
+    ip netns del "$ns" || true
+  done
+  rm -rf -- "$tmp"
+}
+trap cleanup EXIT
 export AWG_RELAY_CONFIG=$tmp/config.json AWG_RELAY_STATE_DIR=$tmp/state
 ip netns add awg-test-client
 ip netns add awg-test-exit
@@ -30,6 +37,7 @@ iptables -A KEEP_ME -p tcp --dport 22 -j ACCEPT
 iptables -A INPUT -j KEEP_ME
 sentinel=$(iptables -S KEEP_ME)
 ip netns exec awg-test-exit python3 "$root/tests/echo.py" 52080 &
+ip netns exec awg-test-exit python3 "$root/tests/echo.py" 52081 B &
 sleep .2
 python3 "$root/src/awg_relay.py" add first --listen-port 12000 --listen-ip 198.18.0.1 --interface front --target-host 198.19.0.2 --target-port 52080 --allow-private
 ip netns exec awg-test-client python3 "$root/tests/client.py" 12000
@@ -44,6 +52,24 @@ python3 "$root/src/awg_relay.py" remove second
 ip netns exec awg-test-client python3 "$root/tests/client.py" 12000
 python3 "$root/src/awg_relay.py" import "$tmp/export.json"
 ip netns exec awg-test-client python3 "$root/tests/client.py" 12001
+# Reusing a live UDP socket must follow a changed destination without a global flush.
+ip netns exec awg-test-client python3 "$root/tests/retarget_client.py" "$tmp" &
+client_pid=$!
+for attempt in $(seq 1 100); do [[ ! -f $tmp/ready ]] || break; sleep .05; done
+test -f "$tmp/ready"
+old_ids=$(conntrack -L -p udp --dport 12001 --dst-nat 198.19.0.2 -o id 2>/dev/null | sed -n 's/.* id=\([0-9]*\).*/\1/p' | sort)
+test -n "$old_ids"
+python3 - "$tmp/export.json" "$tmp/changed.json" <<'PY'
+import json,sys
+c=json.load(open(sys.argv[1]));c['profiles'][0]['target_port']=52081
+json.dump(c,open(sys.argv[2],'w'))
+PY
+python3 "$root/src/awg_relay.py" import "$tmp/changed.json"
+new_ids=$(conntrack -L -p udp --dport 12001 --dst-nat 198.19.0.2 -o id 2>/dev/null | sed -n 's/.* id=\([0-9]*\).*/\1/p' | sort)
+[[ $old_ids == "$new_ids" ]]
+touch "$tmp/go"
+wait "$client_pid"
+python3 "$root/src/awg_relay.py" import "$tmp/export.json"
 # A bad import must leave the previous configuration and firewall untouched.
 cp "$tmp/config.json" "$tmp/before.json"
 python3 - "$tmp/export.json" "$tmp/bad.json" <<'PY'
