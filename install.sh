@@ -23,7 +23,7 @@ source /etc/os-release
 command -v systemctl >/dev/null
 if (( ! skip_deps )); then
   apt-get update
-  DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends python3 iptables iproute2 conntrack curl ca-certificates
+  DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends python3 iptables iproute2 conntrack procps curl ca-certificates
 fi
 work=$(mktemp -d /tmp/awg-relay-install.XXXXXX)
 trap 'rm -rf -- "$work"' EXIT
@@ -72,12 +72,15 @@ for name in awg-relay.service awg-relay-refresh.service awg-relay-refresh.timer;
 done
 systemctl daemon-reload
 if (( active )) && ! awg-relay apply; then
-  for f in awg_relay.py uninstall.sh VERSION; do [[ ! -f $backup/$f ]] || cp -a "$backup/$f" "$base/$f"; done
-  [[ ! -f $backup/awg-relay ]] || cp -a "$backup/awg-relay" /usr/local/bin/awg-relay
+  for f in awg_relay.py uninstall.sh VERSION; do
+    if [[ -f $backup/$f ]]; then cp -a "$backup/$f" "$base/$f"; else rm -f "$base/$f"; fi
+  done
+  if [[ -f $backup/awg-relay ]]; then cp -a "$backup/awg-relay" /usr/local/bin/awg-relay; else rm -f /usr/local/bin/awg-relay; fi
   for name in awg-relay.service awg-relay-refresh.service awg-relay-refresh.timer; do
-    [[ ! -f $backup/$name ]] || cp -a "$backup/$name" /etc/systemd/system/"$name"
+    if [[ -f $backup/$name ]]; then cp -a "$backup/$name" /etc/systemd/system/"$name"; else rm -f /etc/systemd/system/"$name"; fi
   done
   systemctl daemon-reload
+  if (( ! existing )); then rmdir "$base" 2>/dev/null || true; fi
   echo "Ошибка применения. Предыдущие файлы, если были, восстановлены: $backup" >&2
   exit 1
 fi
