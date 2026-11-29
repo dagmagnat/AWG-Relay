@@ -1,3 +1,5 @@
+[**Русский**](README.md) · [English](README.en.md)
+
 <p align="center">
   <img src="assets/awg-relay-banner.png" alt="AWG-Relay — AmneziaWG между VPS" width="1000">
 </p>
