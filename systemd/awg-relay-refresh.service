@@ -1,0 +1,8 @@
+[Unit]
+Description=Refresh AWG-Relay DNS and restore owned firewall hooks
+After=network-online.target awg-relay.service
+ConditionPathExists=/etc/awg-relay/config.json
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/awg-relay refresh

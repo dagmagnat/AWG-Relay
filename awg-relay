@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# AWG-Relay command wrapper. No downloaded code is executed implicitly.
+set -euo pipefail
+base=/usr/local/lib/awg-relay
+case "${1:-}" in
+  start) systemctl start awg-relay.service awg-relay-refresh.timer ;;
+  stop)
+    systemctl stop awg-relay-refresh.timer awg-relay-refresh.service
+    systemctl stop awg-relay.service
+    exec python3 "$base/awg_relay.py" stop
+    ;;
+  update)
+    work=$(mktemp -d /tmp/awg-relay-update.XXXXXX)
+    trap 'rm -rf -- "$work"' EXIT
+    curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 \
+      --connect-timeout 15 --max-time 90 \
+      https://github.com/dagmagnat/AWG-Relay/releases/latest/download/install.sh -o "$work/install.sh"
+    bash "$work/install.sh"
+    ;;
+  uninstall) shift; exec bash "$base/uninstall.sh" "$@" ;;
+  '')
+    if [[ ! -t 0 ]]; then exec python3 "$base/awg_relay.py" --help; fi
+    printf '\nAWG-Relay — Россия → зарубежный AmneziaWG\n'
+    select action in 'Добавить направление' 'Список' 'Диагностика' 'Удалить направление' 'Выход'; do
+      case "$REPLY" in
+        1)
+          read -r -p 'Имя направления (например sweden): ' name
+          read -r -p 'Входящий UDP-порт российского сервера: ' port
+          read -r -p 'IP или домен зарубежного AWG-сервера: ' target
+          read -r -p 'UDP-порт AWG на зарубежном сервере: ' target_port
+          read -r -p 'Публичный домен/IP российского входа (для Endpoint): ' public
+          python3 "$base/awg_relay.py" add "$name" --listen-port "$port" \
+            --target-host "$target" --target-port "$target_port" --public-host "$public"
+          ;;
+        2) python3 "$base/awg_relay.py" list ;;
+        3) python3 "$base/awg_relay.py" doctor ;;
+        4) read -r -p 'Имя удаляемого направления: ' name; python3 "$base/awg_relay.py" remove "$name" ;;
+        5) exit 0 ;;
+        *) printf 'Выберите 1–5.\n' ;;
+      esac
+    done
+    ;;
+  *) exec python3 "$base/awg_relay.py" "$@" ;;
+esac

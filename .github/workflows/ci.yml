@@ -1,0 +1,42 @@
+name: Checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ubuntu:
+    strategy:
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y iptables iproute2 conntrack nftables
+      - run: python3 -m unittest discover -s tests -v
+      - run: for file in awg-relay install.sh uninstall.sh tests/integration.sh; do bash -n "$file"; done
+      - run: sudo unshare --net --mount --fork env AWG_RELAY_ISOLATED=1 bash tests/integration.sh
+      - name: Install and remove in disposable CI runner
+        run: |
+          sudo bash install.sh --local --skip-deps
+          test "$(awg-relay --version)" = "$(cat VERSION)"
+          sudo awg-relay status
+          sudo awg-relay stop
+          sudo awg-relay start
+          sudo awg-relay uninstall --purge --yes
+          test ! -e /usr/local/bin/awg-relay
+  debian:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        version: ['12', '13']
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          docker run --rm --privileged -v "$PWD:/work:ro" debian:${{ matrix.version }} bash -c '
+            apt-get update && apt-get install -y python3 iproute2 iptables conntrack nftables util-linux &&
+            cd /work && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v &&
+            unshare --net --mount --fork env AWG_RELAY_ISOLATED=1 bash tests/integration.sh'
