@@ -84,4 +84,4 @@ python3 "$root/src/awg_relay.py" stop
 [[ $(iptables -S KEEP_ME) == "$sentinel" ]]
 iptables -S FORWARD | grep -qx -- '-P FORWARD DROP'
 ! iptables-save | grep -q AWG_RELAY
-echo 'PASS: UDP, SNAT, multiple clients, import/export, rollback, foreign firewall preservation'
+echo 'PASS: UDP, SNAT, multiple clients, import/export, rollback, existing firewall preservation'

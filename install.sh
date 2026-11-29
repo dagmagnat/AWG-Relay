@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # AWG-Relay installer: preserve configuration and existing firewall services.
 set -euo pipefail
-version=1.0.0
+version=1.0.1
 repo=https://github.com/dagmagnat/AWG-Relay
 local_only=0
 skip_deps=0
@@ -10,7 +10,7 @@ while (($#)); do
     --local) local_only=1; shift ;;
     --skip-deps) skip_deps=1; shift ;;
     --version) version=${2#v}; shift 2 ;;
-    --help) echo 'sudo bash install.sh [--local] [--version 1.0.0] [--skip-deps]'; exit 0 ;;
+    --help) echo 'sudo bash install.sh [--local] [--version 1.0.1] [--skip-deps]'; exit 0 ;;
     *) echo "Неизвестный параметр: $1" >&2; exit 1 ;;
   esac
 done

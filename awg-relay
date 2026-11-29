@@ -20,15 +20,15 @@ case "${1:-}" in
   uninstall) shift; exec bash "$base/uninstall.sh" "$@" ;;
   '')
     if [[ ! -t 0 ]]; then exec python3 "$base/awg_relay.py" --help; fi
-    printf '\nAWG-Relay — Россия → зарубежный AmneziaWG\n'
+    printf '\nAWG-Relay — AmneziaWG · VPS → VPS\n'
     select action in 'Добавить направление' 'Список' 'Диагностика' 'Удалить направление' 'Выход'; do
       case "$REPLY" in
         1)
-          read -r -p 'Имя направления (например sweden): ' name
-          read -r -p 'Входящий UDP-порт российского сервера: ' port
-          read -r -p 'IP или домен зарубежного AWG-сервера: ' target
-          read -r -p 'UDP-порт AWG на зарубежном сервере: ' target_port
-          read -r -p 'Публичный домен/IP российского входа (для Endpoint): ' public
+          read -r -p 'Имя направления (например vpn1): ' name
+          read -r -p 'UDP-порт входящего VPS: ' port
+          read -r -p 'IP или домен целевого AWG-сервера: ' target
+          read -r -p 'UDP-порт AWG на целевом VPS: ' target_port
+          read -r -p 'Публичный домен/IP входящего VPS (для Endpoint): ' public
           python3 "$base/awg_relay.py" add "$name" --listen-port "$port" \
             --target-host "$target" --target-port "$target_port" --public-host "$public"
           ;;

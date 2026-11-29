@@ -15,7 +15,7 @@ import subprocess
 import sys
 import tempfile
 
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 PROJECT = "AWG-Relay"
 CHAINS = {"nat": ["AWG_RELAY_PRE", "AWG_RELAY_POST"], "filter": ["AWG_RELAY_FWD"]}
 HOOKS = [("filter", "FORWARD", "AWG_RELAY_FWD"),
@@ -225,7 +225,7 @@ def materialize(cfg, old):
         row = dict(p)
         row["target_ip"] = resolve(p, next((x["target_ip"] for x in old if x["name"] == p["name"]), None))
         if row["target_ip"] in local or row["target_ip"] == p["public_host"]:
-            raise Error("Назначение совпадает с российским сервером: возможна петля")
+            raise Error("Назначение совпадает с входящим VPS: возможна петля")
         if p["listen_ip"] != "0.0.0.0" and p["listen_ip"] not in local:
             raise Error(f"Адрес входа {p['listen_ip']} не назначен серверу; за NAT используйте 0.0.0.0")
         if p["interface"] == "auto":
@@ -383,7 +383,7 @@ def change(candidate):
 
 
 def parser():
-    p = argparse.ArgumentParser(description="AWG-Relay — перенаправление UDP к зарубежному AmneziaWG")
+    p = argparse.ArgumentParser(description="AWG-Relay — перенаправление AmneziaWG с одного VPS на другой")
     p.add_argument("--version", action="version", version=VERSION)
     sub = p.add_subparsers(dest="command", required=True)
     add = sub.add_parser("add", help="Добавить направление")
